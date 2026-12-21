@@ -220,18 +220,7 @@ fn push_chunk(chunks: &mut Vec<CaptionChunk>, items: Vec<PreparedWord>) {
         return;
     }
 
-    let mut words: Vec<CaptionWord> = items.into_iter().map(|p| p.word).collect();
-
-    // Apply CapCut-style heuristic emphasis if no explicit style was set:
-    // prefer the last non-connector word in multi-word chunks.
-    let has_explicit_emphasis = words.iter().any(|w| w.style == WordStyle::Emphasis);
-    if !has_explicit_emphasis && words.len() >= 2 {
-        let target_idx = words
-            .iter()
-            .rposition(|w| !is_connector(&w.text))
-            .unwrap_or(words.len() - 1);
-        words[target_idx].style = WordStyle::Emphasis;
-    }
+    let words: Vec<CaptionWord> = items.into_iter().map(|p| p.word).collect();
 
     let start_ms = words.first().map(|w| w.start_ms).unwrap_or(0);
     let end_ms = words
@@ -348,7 +337,10 @@ mod tests {
         assert_eq!(doc.chunks[0].words.len(), 3);
         assert_eq!(doc.chunks[0].start_ms, 100);
         assert_eq!(doc.chunks[0].end_ms, 800);
-        assert_eq!(doc.chunks[0].words[2].style, WordStyle::Emphasis);
+        assert!(doc.chunks[0]
+            .words
+            .iter()
+            .all(|w| w.style == WordStyle::Default));
 
         assert_eq!(doc.chunks[1].words.len(), 2);
         assert_eq!(doc.chunks[1].start_ms, 1500);
