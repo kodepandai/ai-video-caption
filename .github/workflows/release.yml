@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify-version:
+    name: Verify tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag vs Cargo.toml version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          CARGO_VERSION=$(grep -m1 '^version = ' Cargo.toml | sed -E 's/version = "(.*)"/\1/')
+          echo "Tag version:   $TAG_VERSION"
+          echo "Cargo version: $CARGO_VERSION"
+          if [ "$TAG_VERSION" != "$CARGO_VERSION" ]; then
+            echo "::error::Git tag ($GITHUB_REF_NAME) does not match Cargo.toml version ($CARGO_VERSION)"
+            exit 1
+          fi
+
+  build:
+    needs: verify-version
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset_name: autocap-linux-x86_64.tar.gz
+            archive: tar
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset_name: autocap-windows-x86_64.zip
+            archive: zip
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset_name: autocap-macos-arm64.tar.gz
+            archive: tar
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake clang libclang-dev
+
+      - name: Install Windows LLVM (for bindgen)
+        if: runner.os == 'Windows'
+        run: choco install llvm -y
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --bin autocap --target ${{ matrix.target }}
+
+      - name: Package artifact (tar.gz)
+        if: matrix.archive == 'tar'
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/autocap dist/
+          cp LICENSE README.md THIRD_PARTY_LICENSES.md dist/
+          tar -czf ${{ matrix.asset_name }} -C dist .
+
+      - name: Package artifact (zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/autocap.exe dist/
+          Copy-Item LICENSE, README.md, THIRD_PARTY_LICENSES.md dist/
+          Compress-Archive -Path dist/* -DestinationPath ${{ matrix.asset_name }}
+
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.asset_name }}
