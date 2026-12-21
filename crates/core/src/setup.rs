@@ -37,7 +37,8 @@ pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
         id: "large-v3-turbo",
         filename: "ggml-large-v3-turbo-q5_0.bin",
-        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        url:
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
         approx_size_mb: 574,
         description: "Recommended: fast & accurate multilingual + Indonesian Q5 (~574 MB)",
     },
@@ -174,9 +175,7 @@ fn download_to_file<F>(url: &str, dest: &Path, on_progress: &mut F) -> Result<()
 where
     F: FnMut(u64, Option<u64>),
 {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(None)
-        .build()?;
+    let client = reqwest::blocking::Client::builder().timeout(None).build()?;
     let mut resp = client.get(url).send()?.error_for_status()?;
     let total = resp.content_length();
     let mut file = File::create(dest)?;

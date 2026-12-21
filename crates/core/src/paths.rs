@@ -14,8 +14,8 @@ pub struct AppPaths {
 impl AppPaths {
     /// Resolves OS-standard directories via `directories::ProjectDirs`.
     pub fn resolve() -> Result<Self> {
-        let proj = ProjectDirs::from("io", "autocap", "autocap")
-            .ok_or(AutocapError::MissingAppDirs)?;
+        let proj =
+            ProjectDirs::from("io", "autocap", "autocap").ok_or(AutocapError::MissingAppDirs)?;
         Ok(Self {
             data_dir: proj.data_local_dir().to_path_buf(),
             cache_dir: proj.cache_dir().to_path_buf(),
@@ -29,13 +29,21 @@ impl AppPaths {
 
     /// Expected path for the managed `ffmpeg` executable.
     pub fn ffmpeg_bin(&self) -> PathBuf {
-        let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+        let name = if cfg!(windows) {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
         self.bin_dir().join(name)
     }
 
     /// Expected path for the managed `ffprobe` executable.
     pub fn ffprobe_bin(&self) -> PathBuf {
-        let name = if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" };
+        let name = if cfg!(windows) {
+            "ffprobe.exe"
+        } else {
+            "ffprobe"
+        };
         self.bin_dir().join(name)
     }
 

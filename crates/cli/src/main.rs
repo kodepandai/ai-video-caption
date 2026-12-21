@@ -149,7 +149,10 @@ fn run_setup(model_id: &str) -> Result<()> {
     let ffmpeg = ensure_ffmpeg_with_bar(&paths)?;
     println!("  FFmpeg ready: {}", ffmpeg.display());
 
-    println!("Checking Whisper model '{}' ({})...", spec.id, spec.description);
+    println!(
+        "Checking Whisper model '{}' ({})...",
+        spec.id, spec.description
+    );
     let model_path = ensure_model_with_bar(&paths, model_id)?;
     println!("  Model ready: {}", model_path.display());
 
@@ -255,7 +258,9 @@ fn transcribe_video_with_spinner(
     spinner.set_message("Extracting audio (16kHz PCM)...");
 
     let pcm = extract_pcm_16khz(ffmpeg, input)?;
-    spinner.set_message(format!("Transcribing locally with Whisper (lang={lang})..."));
+    spinner.set_message(format!(
+        "Transcribing locally with Whisper (lang={lang})..."
+    ));
 
     let doc = transcribe_pcm(
         model_path,

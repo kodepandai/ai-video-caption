@@ -18,7 +18,9 @@ pub enum AutocapError {
     #[error("unknown Whisper model '{0}'. Available models: {1}")]
     UnknownModel(String, String),
 
-    #[error("Whisper model '{0}' is not downloaded yet; run `autocap setup` or allow auto-download")]
+    #[error(
+        "Whisper model '{0}' is not downloaded yet; run `autocap setup` or allow auto-download"
+    )]
     ModelNotCached(String),
 
     #[error("Whisper transcription error: {0}")]

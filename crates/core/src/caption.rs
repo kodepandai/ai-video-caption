@@ -42,58 +42,103 @@ pub enum WordStyle {
     Emphasis,
 }
 
+struct PreparedWord {
+    word: CaptionWord,
+    ends_sentence: bool,
+    ends_clause: bool,
+}
+
 /// Groups raw word-level timestamps into natural CapCut-style phrase chunks
-/// (avoiding orphaned punctuation and dangling prepositions/connectors).
+/// (avoiding orphaned punctuation, dangling connectors, and split "X dan Y" pairs).
 pub fn build_caption_document(
     language: impl Into<String>,
     raw_words: Vec<CaptionWord>,
     max_words_per_chunk: usize,
     max_pause_ms: u64,
 ) -> CaptionDocument {
-    // Merge any standalone punctuation tokens into the preceding word first.
-    let mut clean_words: Vec<CaptionWord> = Vec::with_capacity(raw_words.len());
+    // 1. Merge any standalone punctuation tokens into the preceding word.
+    let mut merged: Vec<CaptionWord> = Vec::with_capacity(raw_words.len());
     for mut word in raw_words {
         let trimmed = word.text.trim().to_string();
         if trimmed.is_empty() {
             continue;
         }
         if is_punctuation_only(&trimmed) {
-            if let Some(prev) = clean_words.last_mut() {
+            if let Some(prev) = merged.last_mut() {
                 prev.text.push_str(&trimmed);
                 prev.end_ms = prev.end_ms.max(word.end_ms);
             }
             continue;
         }
         word.text = trimmed;
-        clean_words.push(word);
+        merged.push(word);
     }
+
+    // 2. Capture sentence/clause boundaries, then strip `.` `,` `;` `:` for clean CapCut styling.
+    let prepared: Vec<PreparedWord> = merged
+        .into_iter()
+        .map(|mut w| {
+            let sent = ends_sentence(&w.text);
+            let clause = ends_clause(&w.text);
+            let cleaned = w
+                .text
+                .trim_end_matches(|c| matches!(c, '.' | ',' | ';' | ':'))
+                .to_string();
+            if !cleaned.is_empty() {
+                w.text = cleaned;
+            }
+            PreparedWord {
+                word: w,
+                ends_sentence: sent,
+                ends_clause: clause,
+            }
+        })
+        .collect();
 
     let max_words = max_words_per_chunk.max(1);
     let mut chunks = Vec::new();
-    let mut current: Vec<CaptionWord> = Vec::new();
+    let mut current: Vec<PreparedWord> = Vec::new();
 
-    for word in clean_words {
+    for idx in 0..prepared.len() {
+        let item = &prepared[idx];
+        let next_text = prepared.get(idx + 1).map(|n| n.word.text.as_str());
+
         if let Some(prev) = current.last() {
-            let pause = word.start_ms.saturating_sub(prev.end_ms);
-            let current_chars: usize = current.iter().map(|w| w.text.len() + 1).sum();
-            let projected_chars = current_chars + word.text.len();
+            let pause = item.word.start_ms.saturating_sub(prev.word.end_ms);
+            let current_chars: usize = current.iter().map(|p| p.word.text.len() + 1).sum();
+            let projected_chars = current_chars + item.word.text.len();
 
             let hit_hard_pause = pause > max_pause_ms;
-            let hit_sentence_end = ends_sentence(&prev.text);
-            let hit_clause_comma = ends_clause(&prev.text) && current.len() >= 2;
+            let hit_sentence_end = prev.ends_sentence;
+            let hit_clause_comma =
+                prev.ends_clause && (current.len() >= 2 || prev.word.text.len() >= 8);
 
-            // Allow +1 short word (up to max_words + 1) if we haven't exceeded character budget
-            // and the previous word is a dangling connector/preposition.
-            let prev_is_connector = is_connector(&prev.text);
+            // Keep "X dan/atau Y" pairs together when we already have >= 2 words.
+            let starts_paired_conjunction = current.len() >= 2
+                && !is_connector(&item.word.text)
+                && next_text.is_some_and(is_pairing_conjunction);
+
+            let prev_is_connector = is_connector(&prev.word.text);
             let over_word_limit = if prev_is_connector && projected_chars <= MAX_CHUNK_CHARS {
                 current.len() > max_words
             } else {
-                current.len() >= max_words || (current.len() >= 2 && projected_chars > MAX_CHUNK_CHARS)
+                current.len() >= max_words
+                    || (current.len() >= 2 && projected_chars > MAX_CHUNK_CHARS)
             };
 
-            if hit_hard_pause || hit_sentence_end || hit_clause_comma || over_word_limit {
-                // If we're splitting right after a dangling connector, move it to the next chunk.
-                if !hit_hard_pause && !hit_sentence_end && !hit_clause_comma && current.len() >= 3 && prev_is_connector {
+            if hit_hard_pause
+                || hit_sentence_end
+                || hit_clause_comma
+                || starts_paired_conjunction
+                || over_word_limit
+            {
+                // Avoid leaving a dangling connector at the end of a chunk.
+                if !hit_hard_pause
+                    && !hit_sentence_end
+                    && !hit_clause_comma
+                    && current.len() >= 2
+                    && prev_is_connector
+                {
                     let carried = current.pop().unwrap();
                     push_chunk(&mut chunks, std::mem::take(&mut current));
                     current.push(carried);
@@ -103,7 +148,11 @@ pub fn build_caption_document(
             }
         }
 
-        current.push(word);
+        current.push(PreparedWord {
+            word: item.word.clone(),
+            ends_sentence: item.ends_sentence,
+            ends_clause: item.ends_clause,
+        });
     }
 
     if !current.is_empty() {
@@ -118,7 +167,8 @@ pub fn build_caption_document(
 }
 
 fn is_punctuation_only(s: &str) -> bool {
-    s.chars().all(|c| matches!(c, '.' | ',' | '!' | '?' | ';' | ':'))
+    s.chars()
+        .all(|c| matches!(c, '.' | ',' | '!' | '?' | ';' | ':'))
 }
 
 fn ends_sentence(word: &str) -> bool {
@@ -127,6 +177,13 @@ fn ends_sentence(word: &str) -> bool {
 
 fn ends_clause(word: &str) -> bool {
     word.ends_with(',') || word.ends_with(';') || word.ends_with(':')
+}
+
+fn is_pairing_conjunction(word: &str) -> bool {
+    let bare = word
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_ascii_lowercase();
+    matches!(bare.as_str(), "dan" | "atau" | "and" | "or")
 }
 
 fn is_connector(word: &str) -> bool {
@@ -158,22 +215,12 @@ fn is_connector(word: &str) -> bool {
     )
 }
 
-fn push_chunk(chunks: &mut Vec<CaptionChunk>, mut words: Vec<CaptionWord>) {
-    if words.is_empty() {
+fn push_chunk(chunks: &mut Vec<CaptionChunk>, items: Vec<PreparedWord>) {
+    if items.is_empty() {
         return;
     }
 
-    // Clean CapCut style: strip trailing `.` / `,` / `;` / `:` after using them for phrasing,
-    // while keeping `?` and `!` intact.
-    for w in &mut words {
-        let cleaned = w
-            .text
-            .trim_end_matches(|c| matches!(c, '.' | ',' | ';' | ':'))
-            .to_string();
-        if !cleaned.is_empty() {
-            w.text = cleaned;
-        }
-    }
+    let mut words: Vec<CaptionWord> = items.into_iter().map(|p| p.word).collect();
 
     // Apply CapCut-style heuristic emphasis if no explicit style was set:
     // prefer the last non-connector word in multi-word chunks.
@@ -215,6 +262,36 @@ mod tests {
     }
 
     #[test]
+    fn keeps_paired_conjunctions_and_carries_connectors() {
+        let raw = vec![
+            word("tapi", 3320, 3620),
+            word("tidak", 3620, 4000),
+            word("atas", 4000, 4300),
+            word("dan", 4300, 4530),
+            word("bawah.", 4530, 4940),
+            word("belakang", 17310, 17810),
+            word("yang", 17810, 18070),
+            word("berbalik.", 18070, 18860),
+        ];
+
+        let doc = build_caption_document("id", raw, 3, 450);
+        let texts: Vec<Vec<&str>> = doc
+            .chunks
+            .iter()
+            .map(|c| c.words.iter().map(|w| w.text.as_str()).collect())
+            .collect();
+
+        assert_eq!(
+            texts,
+            vec![
+                vec!["tapi", "tidak"],
+                vec!["atas", "dan", "bawah"],
+                vec!["belakang", "yang", "berbalik"],
+            ]
+        );
+    }
+
+    #[test]
     fn attaches_punctuation_and_avoids_dangling_connectors() {
         let raw = vec![
             word("Panah", 100, 300),
@@ -230,21 +307,26 @@ mod tests {
 
         let doc = build_caption_document("id", raw, 3, 450);
 
-        // No standalone punctuation words or chunks anywhere.
         for chunk in &doc.chunks {
             for w in &chunk.words {
                 assert!(!is_punctuation_only(&w.text), "orphaned punct: {}", w.text);
             }
         }
 
-        // "Panah merah ke kanan," stays together as one phrase (<= 22 chars) with comma stripped,
-        // followed by "hijau ke atas." with period stripped.
         assert_eq!(
-            doc.chunks[0].words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(),
+            doc.chunks[0]
+                .words
+                .iter()
+                .map(|w| w.text.as_str())
+                .collect::<Vec<_>>(),
             vec!["Panah", "merah", "ke", "kanan"]
         );
         assert_eq!(
-            doc.chunks[1].words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(),
+            doc.chunks[1]
+                .words
+                .iter()
+                .map(|w| w.text.as_str())
+                .collect::<Vec<_>>(),
             vec!["hijau", "ke", "atas"]
         );
     }
@@ -255,7 +337,7 @@ mod tests {
             word("are", 100, 300),
             word("not", 310, 500),
             word("free", 520, 800),
-            word("ini", 1500, 1700), // > 450ms pause
+            word("ini", 1500, 1700),
             word("contoh", 1720, 2000),
         ];
 

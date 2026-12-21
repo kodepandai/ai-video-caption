@@ -60,7 +60,9 @@ pub fn probe_video(ffprobe_bin: Option<&Path>, video_path: &Path) -> Result<Vide
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(AutocapError::InvalidVideoMetadata(stderr.trim().to_string()));
+        return Err(AutocapError::InvalidVideoMetadata(
+            stderr.trim().to_string(),
+        ));
     }
 
     let parsed: FfprobeOutput = serde_json::from_slice(&output.stdout)?;
@@ -132,10 +134,7 @@ where
 
     let size_arg = format!("{}x{}", overlay.width, overlay.height);
     let fps_arg = format!("{:.3}", meta.fps);
-    let filter_arg = format!(
-        "[0:v][1:v]overlay={}:{}:shortest=1",
-        overlay.x, overlay.y
-    );
+    let filter_arg = format!("[0:v][1:v]overlay={}:{}:shortest=1", overlay.x, overlay.y);
 
     let mut child = Command::new(ffmpeg_bin)
         .args([

@@ -207,7 +207,9 @@ impl CaptionRenderer {
 
         let mut pixmap = Pixmap::new(overlay.width, overlay.height).expect("valid pixmap size");
         let outline_px = (font_size * preset.outline_ratio).round().clamp(1.0, 10.0) as i32;
-        let shadow_px = (font_size * preset.shadow_offset_ratio).round().clamp(1.0, 12.0) as i32;
+        let shadow_px = (font_size * preset.shadow_offset_ratio)
+            .round()
+            .clamp(1.0, 12.0) as i32;
 
         // Collect glyph placements once so we can draw Shadow -> Outline -> Fill cleanly.
         struct GlyphDraw {
@@ -394,8 +396,12 @@ mod tests {
             ],
         };
 
-        let frame_word1 = renderer.render_chunk_rgba(&chunk, 150, overlay, preset).to_vec();
-        let frame_word3 = renderer.render_chunk_rgba(&chunk, 750, overlay, preset).to_vec();
+        let frame_word1 = renderer
+            .render_chunk_rgba(&chunk, 150, overlay, preset)
+            .to_vec();
+        let frame_word3 = renderer
+            .render_chunk_rgba(&chunk, 750, overlay, preset)
+            .to_vec();
 
         // Both frames must contain non-transparent rendered pixels.
         assert!(frame_word1.chunks_exact(4).any(|px| px[3] > 0));
