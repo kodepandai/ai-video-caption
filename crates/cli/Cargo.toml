@@ -1,0 +1,22 @@
+[package]
+name = "autocap-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "autocap"
+path = "src/main.rs"
+
+[features]
+default = []
+cuda = ["autocap-core/cuda"]
+vulkan = ["autocap-core/vulkan"]
+metal = ["autocap-core/metal"]
+
+[dependencies]
+anyhow = "1"
+autocap-core = { path = "../core" }
+clap = { version = "4", features = ["derive"] }
+indicatif = "0.17"
+serde_json = "1"
