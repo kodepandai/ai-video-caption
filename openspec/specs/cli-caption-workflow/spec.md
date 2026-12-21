@@ -26,3 +26,18 @@ The system SHALL encapsulate transcription, caption data modeling, setup/asset r
 #### Scenario: Core API independence from CLI
 - **WHEN** inspecting `crates/core`
 - **THEN** no `clap` or terminal-specific UI types are required in the core library public API
+
+### Requirement: Caption vertical position CLI flag
+The system SHALL accept an optional `--pos <VALUE>` flag on both the 1-step direct command (`autocap <input>`) and the 2-step `render` subcommand (`autocap render`), supporting numeric ratios in `0.0..=1.0` and case-insensitive aliases (`top`, `center`, `bottom`), while falling back to the selected style preset's default position when omitted.
+
+#### Scenario: 1-step captioning with numeric position
+- **WHEN** user runs `autocap input.mp4 -o output.mp4 --pos 0.85`
+- **THEN** the system renders captions centered at vertical ratio `0.85`
+
+#### Scenario: 2-step render with named position alias
+- **WHEN** user runs `autocap render input.mp4 -c captions.json -o output.mp4 --pos bottom`
+- **THEN** the system resolves `bottom` to `0.85` and renders captions at that vertical position
+
+#### Scenario: Default position when --pos is omitted
+- **WHEN** user runs `autocap input.mp4 -o output.mp4` without `--pos`
+- **THEN** the system uses the selected preset's default `vertical_pos_ratio` (`0.72` for `capcut-pop` / `classic-yellow`, `0.74` for `clean-white`)

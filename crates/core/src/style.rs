@@ -60,10 +60,71 @@ pub const PRESETS: &[StylePreset] = &[
     },
 ];
 
+impl StylePreset {
+    /// Returns a copy of this preset with `vertical_pos_ratio` overridden.
+    pub fn with_vertical_pos(&self, ratio: f32) -> Self {
+        let mut preset = self.clone();
+        preset.vertical_pos_ratio = ratio;
+        preset
+    }
+}
+
 /// Resolves a built-in style preset by name.
 pub fn find_preset(name: &str) -> Result<&'static StylePreset> {
     PRESETS
         .iter()
         .find(|p| p.name.eq_ignore_ascii_case(name))
         .ok_or_else(|| AutocapError::UnknownStyle(name.to_string()))
+}
+
+/// Parses a vertical caption position from either a ratio (`0.0..=1.0`) or a named alias (`top`, `center`, `bottom`).
+pub fn parse_vertical_pos(value: &str) -> Result<f32> {
+    let trimmed = value.trim();
+    match trimmed.to_ascii_lowercase().as_str() {
+        "top" => return Ok(0.15),
+        "center" => return Ok(0.50),
+        "bottom" => return Ok(0.85),
+        _ => {}
+    }
+
+    let ratio: f32 = trimmed
+        .parse()
+        .map_err(|_| AutocapError::InvalidPosition(value.to_string()))?;
+    if !ratio.is_finite() || !(0.0..=1.0).contains(&ratio) {
+        return Err(AutocapError::InvalidPosition(value.to_string()));
+    }
+    Ok(ratio)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_numeric_positions_and_aliases() {
+        assert_eq!(parse_vertical_pos("0.85").unwrap(), 0.85);
+        assert_eq!(parse_vertical_pos("0.0").unwrap(), 0.0);
+        assert_eq!(parse_vertical_pos("1.0").unwrap(), 1.0);
+        assert_eq!(parse_vertical_pos("top").unwrap(), 0.15);
+        assert_eq!(parse_vertical_pos("CENTER").unwrap(), 0.50);
+        assert_eq!(parse_vertical_pos(" Bottom ").unwrap(), 0.85);
+    }
+
+    #[test]
+    fn rejects_invalid_positions() {
+        for bad in ["-0.1", "1.01", "NaN", "inf", "middle", ""] {
+            assert!(
+                matches!(parse_vertical_pos(bad), Err(AutocapError::InvalidPosition(_))),
+                "expected InvalidPosition for '{bad}'"
+            );
+        }
+    }
+
+    #[test]
+    fn with_vertical_pos_overrides_ratio() {
+        let base = find_preset(DEFAULT_STYLE_ID).unwrap();
+        let custom = base.with_vertical_pos(0.85);
+        assert_eq!(custom.vertical_pos_ratio, 0.85);
+        assert_eq!(custom.name, base.name);
+    }
 }

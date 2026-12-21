@@ -409,4 +409,17 @@ mod tests {
         // Active-word highlight must visibly change pixel output between word 1 and word 3.
         assert_ne!(frame_word1, frame_word3);
     }
+
+    #[test]
+    fn overlay_box_respects_overridden_vertical_pos() {
+        let base = find_preset(DEFAULT_STYLE_ID).unwrap();
+        let default_box = OverlayBox::for_video(1080, 1920, base);
+        let lower_preset = base.with_vertical_pos(0.85);
+        let lower_box = OverlayBox::for_video(1080, 1920, &lower_preset);
+
+        assert!(lower_box.y > default_box.y);
+        assert_eq!(lower_box.width, default_box.width);
+        assert_eq!(lower_box.height, default_box.height);
+        assert!(lower_box.y + lower_box.height <= 1920);
+    }
 }

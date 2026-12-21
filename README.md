@@ -72,6 +72,7 @@ autocap render input.mp4 -c captions.json -o output.mp4 --style capcut-pop
 - `--lang <CODE>`: Spoken language (`id` default, `en`, `auto`, or any Whisper ISO code).
 - `--model <TIER>`: Whisper model (`large-v3-turbo` default, `small`, `medium`).
 - `--style <PRESET>`: Visual preset (`capcut-pop` default, `classic-yellow`, `clean-white`).
+- `--pos <VALUE>`: Vertical caption position as a ratio in `0.0..=1.0` (e.g. `0.85`) or alias (`top`, `center`, `bottom`). Defaults to the preset's built-in position (`0.72` / `0.74`).
 - `--save-json <PATH>`: Save `captions.json` during a 1-step run.
 
 ## Contributing

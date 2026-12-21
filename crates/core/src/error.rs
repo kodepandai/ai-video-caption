@@ -29,6 +29,9 @@ pub enum AutocapError {
     #[error("unknown style preset '{0}'")]
     UnknownStyle(String),
 
+    #[error("invalid caption position '{0}': expected a ratio in 0.0..=1.0 or one of: top, center, bottom")]
+    InvalidPosition(String),
+
     #[error("invalid video metadata from ffprobe: {0}")]
     InvalidVideoMetadata(String),
 

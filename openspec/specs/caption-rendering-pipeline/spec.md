@@ -30,3 +30,14 @@ The system SHALL provide built-in style presets (including a default CapCut-styl
 #### Scenario: Selecting a built-in preset
 - **WHEN** user passes `--style capcut-pop`
 - **THEN** the renderer applies the preset's colors, font pairing, outline/shadow, and pop animation parameters
+
+### Requirement: Configurable vertical position override
+The system SHALL allow callers to override a style preset's default `vertical_pos_ratio` with a custom ratio in `0.0..=1.0` (or named alias `top` = `0.15`, `center` = `0.50`, `bottom` = `0.85`), clamping the resulting overlay bounding box within the video frame bounds.
+
+#### Scenario: Applying a custom numeric vertical position
+- **WHEN** rendering captions onto a 1080x1920 video with `vertical_pos_ratio` overridden to `0.85`
+- **THEN** `OverlayBox::for_video` centers the caption bounding box around `0.85 * 1920` (clamped within `[0, 1920 - height]`)
+
+#### Scenario: Rejecting an out-of-range vertical position
+- **WHEN** `parse_vertical_pos` is called with `"-0.1"`, `"1.5"`, `"NaN"`, or `"invalid"`
+- **THEN** the system returns an error describing the valid range (`0.0` to `1.0`) and supported aliases (`top`, `center`, `bottom`)

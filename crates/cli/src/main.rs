@@ -8,7 +8,7 @@ use autocap_core::paths::AppPaths;
 use autocap_core::setup::{
     ensure_ffmpeg, ensure_model, find_model, resolve_ffprobe, DEFAULT_MODEL_ID,
 };
-use autocap_core::style::{find_preset, DEFAULT_STYLE_ID};
+use autocap_core::style::{find_preset, parse_vertical_pos, DEFAULT_STYLE_ID};
 use autocap_core::transcribe::{transcribe_pcm, TranscribeOptions};
 use autocap_core::video::render_captioned_video;
 use clap::{Args, Parser, Subcommand};
@@ -51,6 +51,10 @@ struct DirectArgs {
     #[arg(short, long, default_value = DEFAULT_STYLE_ID)]
     style: String,
 
+    /// Vertical caption position: ratio in 0.0..=1.0 (e.g. 0.85) or alias ("top", "center", "bottom")
+    #[arg(long, value_name = "VALUE")]
+    pos: Option<String>,
+
     /// Optional path to also save the generated captions.json
     #[arg(long, value_name = "PATH")]
     save_json: Option<PathBuf>,
@@ -91,6 +95,9 @@ enum Commands {
         /// Caption style preset ("capcut-pop", "classic-yellow", "clean-white")
         #[arg(short, long, default_value = DEFAULT_STYLE_ID)]
         style: String,
+        /// Vertical caption position: ratio in 0.0..=1.0 (e.g. 0.85) or alias ("top", "center", "bottom")
+        #[arg(long, value_name = "VALUE")]
+        pos: Option<String>,
     },
 }
 
@@ -110,7 +117,8 @@ fn main() -> Result<()> {
             captions,
             output,
             style,
-        }) => run_render(&input, &captions, &output, &style),
+            pos,
+        }) => run_render(&input, &captions, &output, &style, pos.as_deref()),
         None => {
             let input = cli
                 .direct
@@ -126,6 +134,7 @@ fn main() -> Result<()> {
                 &cli.direct.lang,
                 &cli.direct.model,
                 &cli.direct.style,
+                cli.direct.pos.as_deref(),
                 cli.direct.save_json.as_deref(),
             )
         }
@@ -176,18 +185,27 @@ fn run_transcribe(input: &Path, output: &Path, lang: &str, model_id: &str) -> Re
     Ok(())
 }
 
-fn run_render(input: &Path, captions_path: &Path, output: &Path, style_id: &str) -> Result<()> {
+fn run_render(
+    input: &Path,
+    captions_path: &Path,
+    output: &Path,
+    style_id: &str,
+    pos: Option<&str>,
+) -> Result<()> {
     let paths = AppPaths::resolve()?;
     let ffmpeg = ensure_ffmpeg_with_bar(&paths)?;
     let ffprobe = resolve_ffprobe(&paths);
-    let preset = find_preset(style_id)?;
+    let mut preset = find_preset(style_id)?.clone();
+    if let Some(pos_str) = pos {
+        preset = preset.with_vertical_pos(parse_vertical_pos(pos_str)?);
+    }
 
     let raw = fs::read_to_string(captions_path)
         .with_context(|| format!("failed to read {}", captions_path.display()))?;
     let doc: CaptionDocument = serde_json::from_str(&raw)
         .with_context(|| format!("invalid JSON in {}", captions_path.display()))?;
 
-    render_video_with_bar(&ffmpeg, ffprobe.as_deref(), input, output, &doc, preset)?;
+    render_video_with_bar(&ffmpeg, ffprobe.as_deref(), input, output, &doc, &preset)?;
     println!("Rendered captioned video to {}", output.display());
     Ok(())
 }
@@ -198,13 +216,17 @@ fn run_direct(
     lang: &str,
     model_id: &str,
     style_id: &str,
+    pos: Option<&str>,
     save_json: Option<&Path>,
 ) -> Result<()> {
     let paths = AppPaths::resolve()?;
     let ffmpeg = ensure_ffmpeg_with_bar(&paths)?;
     let ffprobe = resolve_ffprobe(&paths);
     let model_path = ensure_model_with_bar(&paths, model_id)?;
-    let preset = find_preset(style_id)?;
+    let mut preset = find_preset(style_id)?.clone();
+    if let Some(pos_str) = pos {
+        preset = preset.with_vertical_pos(parse_vertical_pos(pos_str)?);
+    }
 
     let doc = transcribe_video_with_spinner(&ffmpeg, &model_path, input, lang)?;
     if let Some(json_path) = save_json {
@@ -212,7 +234,7 @@ fn run_direct(
         println!("Saved captions JSON to {}", json_path.display());
     }
 
-    render_video_with_bar(&ffmpeg, ffprobe.as_deref(), input, output, &doc, preset)?;
+    render_video_with_bar(&ffmpeg, ffprobe.as_deref(), input, output, &doc, &preset)?;
     println!("Done! Output written to {}", output.display());
     Ok(())
 }
