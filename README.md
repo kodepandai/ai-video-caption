@@ -21,7 +21,25 @@ Fast, 100% local, cross-platform **CapCut-style auto-captions** CLI written in R
 
 ### Option 1: Prebuilt Binaries (Recommended)
 
-Download the latest release for **Linux**, **Windows**, or **macOS** from [GitHub Releases](https://github.com/kodepandai/autocap/releases).
+Download the archive for your OS from [GitHub Releases](https://github.com/kodepandai/autocap/releases):
+
+- **Linux (`autocap-linux-x86_64.tar.gz`)**
+  ```bash
+  tar -xzf autocap-linux-x86_64.tar.gz
+  chmod +x autocap
+  sudo mv autocap /usr/local/bin/
+  ```
+- **macOS (`autocap-macos-arm64.tar.gz`, Apple Silicon)**
+  ```bash
+  tar -xzf autocap-macos-arm64.tar.gz
+  chmod +x autocap
+  xattr -d com.apple.quarantine autocap 2>/dev/null || true
+  sudo mv autocap /usr/local/bin/
+  ```
+- **Windows (`autocap-windows-x86_64.zip`)**
+  1. Right-click the `.zip` file and select **Extract All...**.
+  2. *(Optional)* Move `autocap.exe` to a permanent folder (e.g., `C:\Program Files\autocap\`) and add that folder to your **System Environment Variables → `Path`** so you can run `autocap` from any terminal.
+  3. If you don't add it to `Path`, open a terminal inside the extracted folder and run `autocap setup` (Command Prompt) or `.\autocap setup` (PowerShell) — both `autocap` and `autocap.exe` work.
 
 ### Option 2: Build from Source
 
