@@ -21,15 +21,15 @@ Fast, 100% local, cross-platform **CapCut-style auto-captions** CLI written in R
 
 ### Option 1: Prebuilt Binaries (Recommended)
 
-Download the latest release for **Linux**, **Windows**, or **macOS** from [GitHub Releases](https://github.com/kodepandai/ai-video-caption/releases).
+Download the latest release for **Linux**, **Windows**, or **macOS** from [GitHub Releases](https://github.com/kodepandai/autocap/releases).
 
 ### Option 2: Build from Source
 
 Prerequisites: **Rust** (1.80+), **CMake**, and **Clang** (`libclang` for `whisper-rs` bindings).
 
 ```bash
-git clone https://github.com/kodepandai/ai-video-caption.git
-cd ai-video-caption
+git clone https://github.com/kodepandai/autocap.git
+cd autocap
 cargo install --path crates/cli
 ```
 
