@@ -67,6 +67,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build release binary
+        env:
+          GGML_NATIVE: "OFF"
         run: cargo build --release --bin autocap --target ${{ matrix.target }}
 
       - name: Package artifact (tar.gz)
